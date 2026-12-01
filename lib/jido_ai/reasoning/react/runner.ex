@@ -94,6 +94,7 @@ defmodule Jido.AI.Reasoning.ReAct.Runner do
   end
 
   defp coordinator(owner, ref, state, config, opts, stream_opts) do
+    monitor_owner(owner, ref)
     context = build_runtime_context(Keyword.get(opts, :context, %{}), state, config)
 
     state =
@@ -488,6 +489,8 @@ defmodule Jido.AI.Reasoning.ReAct.Runner do
 
   defp run_tool_round(%State{} = state, owner, ref, %Config{} = config, context, tool_calls)
        when is_list(tool_calls) do
+    check_cancel!(state, ref)
+
     effective_tools =
       case state.active_tools do
         %{} = tools when map_size(tools) > 0 -> tools
@@ -978,9 +981,26 @@ defmodule Jido.AI.Reasoning.ReAct.Runner do
     end
   end
 
+  # The stream's owner (the process consuming the events) is monitored, so that a run
+  # whose owner exits without halting the stream (for example an action killed by
+  # `Jido.Exec` at its timeout, which skips the stream's cleanup) is cancelled at its next
+  # check instead of going on to call the LLM and run tools for nobody.
+  defp monitor_owner(owner, ref) when is_pid(owner) do
+    Process.put({__MODULE__, :owner_monitor, ref}, Process.monitor(owner))
+    :ok
+  end
+
+  defp monitor_owner(_owner, _ref), do: :ok
+
   defp check_cancel!(%State{} = state, ref) do
+    owner_monitor = Process.get({__MODULE__, :owner_monitor, ref})
+
     receive do
-      {:react_cancel, ^ref, reason} -> throw({:cancelled, state, reason})
+      {:react_cancel, ^ref, reason} ->
+        throw({:cancelled, state, reason})
+
+      {:DOWN, ^owner_monitor, :process, _pid, reason} when is_reference(owner_monitor) ->
+        throw({:cancelled, state, {:owner_exited, reason}})
     after
       0 -> :ok
     end
