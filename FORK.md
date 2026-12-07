@@ -23,7 +23,9 @@ The run ends on its own at `max_iterations` either way, so this is not a permane
 - `Jido.AI.Signal.A2UIAction` (`ai.a2ui.action`) and `Jido.AI.A2UI.Signals`: a tap on a card as a signal, and its answer as the next user turn in words ("Answered 'How often?': Three times a week").
 - `Jido.AI.A2UI.LiveCards`: a ReAct request transformer that lists the conversation's cards (open, answered, cancelled) as a system note before each turn, from `context[:a2ui_cards]`.
 
-Tests: `test/jido_ai/a2ui/`. To be offered upstream from a topic branch cut from upstream's `main`.
+Tests: `test/jido_ai/a2ui/`. To be offered upstream from a topic branch cut from upstream's `main`: `feat/a2ui-card-tools-upstream` holds it.
+
+*7 Dec 2026:* held back, not offered upstream yet. It goes upstream once it has run in production for a while, rebased on upstream's `main` as it is then.
 
 ## Moving to a later upstream point
 
