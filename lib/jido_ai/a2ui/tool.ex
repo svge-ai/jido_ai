@@ -14,7 +14,9 @@ defmodule Jido.AI.A2UI.Tool do
 
   A refusal at any step (the call's own checks in `build/2`, the validator, or the host) is not
   an error: the tool answers it as data, `%{"a2ui" => "refused", "errors" => [words]}`, so the
-  model reads what was wrong and fixes its call in its next turn.
+  model reads what was wrong and fixes its call in its next turn. Only words reach the model: an
+  error is a sentence, or `{path, code, words}`; anything else (a changeset, an exception, a
+  state) is answered as "The card was refused.", and the host logs its own term.
 
   A card ends the turn: the person's answer starts the next one (`Jido.AI.A2UI.Signals`). A
   stream consumer stops when `awaiting_person?/1` holds for an event, so no model call waits
@@ -81,7 +83,7 @@ defmodule Jido.AI.A2UI.Tool do
   defp built(module, params, context) do
     case module.build(params, context) do
       {:ok, messages, refs} when is_list(messages) -> {:ok, messages, refs}
-      {:error, words} -> {:refused, List.wrap(words)}
+      {:error, words} -> {:refused, Enum.map(List.wrap(words), &words/1)}
     end
   end
 
@@ -105,11 +107,15 @@ defmodule Jido.AI.A2UI.Tool do
     end
   end
 
-  defp words({path, _code, words}) when is_binary(words),
-    do: if(path in [nil, ""], do: words, else: "#{path}: #{words}")
+  # Only words meant for the model reach it. Anything else (a changeset, an exception, a state
+  # map) may hold what the model must never see, so it becomes one fixed sentence; the host logs
+  # its own term.
+  @unrecognized "The card was refused."
 
+  defp words({path, _code, words}) when is_binary(words) and is_binary(path) and path != "", do: "#{path}: #{words}"
+  defp words({_path, _code, words}) when is_binary(words), do: words
   defp words(words) when is_binary(words), do: words
-  defp words(other), do: inspect(other)
+  defp words(_other), do: @unrecognized
 
   defp surface_ids(messages) do
     for message <- messages, {_kind, %{"surfaceId" => id}} <- Map.drop(message, ["version"]), uniq: true, do: id

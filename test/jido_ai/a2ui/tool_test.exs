@@ -41,6 +41,12 @@ defmodule Jido.AI.A2UI.ToolTest do
         String.trim(question) == "" ->
           {:error, ["The question is empty; write one."]}
 
+        question == "leak" ->
+          {:error, [%{internal: "state"}]}
+
+        question == "tuple" ->
+          {:error, [{"/title", :too_long, "too long"}]}
+
         true ->
           message = %{
             "version" => "1.0",
@@ -93,6 +99,21 @@ defmodule Jido.AI.A2UI.ToolTest do
              Ask.run(%{question: "Hi"}, host_refused)
 
     assert {:ok, %{"a2ui" => "refused", "errors" => [_]}} = Ask.run(%{question: "Hi"}, %{})
+  end
+
+  test "an error that is not words never reaches the model: a struct or a map becomes one fixed sentence" do
+    map_refused = context({:error, [%{secret: "a person's data", params: %{"pin" => "1234"}}]})
+
+    assert {:ok, %{"a2ui" => "refused", "errors" => ["The card was refused."]}} =
+             Ask.run(%{question: "Hi"}, map_refused)
+
+    exception = context({:error, [%RuntimeError{message: "row 42 of users"}]})
+    assert {:ok, %{"errors" => ["The card was refused."]}} = Ask.run(%{question: "Hi"}, exception)
+  end
+
+  test "build's own refusals go through the same words" do
+    assert {:ok, %{"errors" => ["The card was refused."]}} = Ask.run(%{question: "leak"}, context())
+    assert {:ok, %{"errors" => ["/title: too long"]}} = Ask.run(%{question: "tuple"}, context())
   end
 
   test "the fixed call is accepted after a refusal" do
