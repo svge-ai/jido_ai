@@ -12,6 +12,11 @@ defmodule Jido.AI.A2UI.LiveCards do
 
   with `request_transformer: Jido.AI.A2UI.LiveCards` in the ReAct config. The note goes in as a
   system message after the conversation's own system messages, on this turn's request only.
+
+  A summary and an answer are quoted in the note, as what the card asked and what the person
+  answered, never as instructions. Keep them short and take them from what was stored: an answer
+  is the person's words, so it is quoted (double quotes inside it become single, line breaks
+  spaces), never read as part of the note.
   """
 
   @behaviour Jido.AI.Reasoning.ReAct.RequestTransformer
@@ -37,8 +42,17 @@ defmodule Jido.AI.A2UI.LiveCards do
     summary = get(card, :summary)
     answer = get(card, :answer)
 
-    base = "- #{id} (#{status})" <> if(summary, do: ": #{summary}", else: "")
-    if status in [:answered, "answered"] and answer, do: base <> ". Answered: #{answer}", else: base
+    base = "- #{id} (#{status})" <> if(summary, do: ": asks #{quote_words(summary)}", else: "")
+
+    if status in [:answered, "answered"] and answer,
+      do: base <> ", the person answered #{quote_words(answer)}",
+      else: base
+  end
+
+  # One line of quoted words: no line break, and no double quote to end the quote early.
+  defp quote_words(words) do
+    text = words |> to_string() |> String.replace(~r/\s+/, " ") |> String.replace("\"", "'") |> String.trim()
+    "\"" <> text <> "\""
   end
 
   defp cards(context) when is_map(context) do
