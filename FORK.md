@@ -15,17 +15,13 @@ The run ends on its own at `max_iterations` either way, so this is not a permane
 
 `test/jido_ai/react/runner_owner_exit_test.exs` fails without the fix ("the runner called the LLM again after its owner exited") and passes with it.
 
-## A2UI card tools
+## A2UI tool integration
 
-**feat(a2ui): card tools, the action signal and a live-cards transformer.** Three small additions for agents that show a person [A2UI](https://a2ui.org) cards, with no dependency on any A2UI implementation:
+`Jido.AI.A2UI.Tool.emit/4` gives a tool's ordered [A2UI](https://a2ui.org) messages to a host validator, then to a host emitter. `Jido.AI.A2UI.Validator` defines the validation callback. The host supplies the catalog, validation context and transport. Both callbacks' errors stay with the caller.
 
-- `Jido.AI.A2UI.Tool`: a `use` macro for a card tool. The model calls it with content only; the tool builds the card's messages from a fixed layout (`build/2`), a validator module (`Jido.AI.A2UI.Validator`, one callback, the host's) checks them, and `context[:a2ui_emit]` hands them to whatever shows them. A refusal at any step is answered to the model as data (`%{"a2ui" => "refused", "errors" => [...]}`), so it fixes its call in its next turn; success answers `%{"a2ui" => "shown", ...}`. `awaiting_person?/1` lets a stream consumer end the turn when a card is shown, so no model call waits through a person's thinking time.
-- `Jido.AI.Signal.A2UIAction` (`ai.a2ui.action`) and `Jido.AI.A2UI.Signals`: a tap on a card as a signal, and its answer as the next user turn in words ("Answered 'How often?': Three times a week").
-- `Jido.AI.A2UI.LiveCards`: a ReAct request transformer that lists the conversation's cards (open, answered, cancelled) as a system note before each turn, from `context[:a2ui_cards]`.
+`Jido.AI.Signal.A2UIAction` (`ai.a2ui.action`) maps the A2UI v1.0 renderer action fields to a typed Jido signal. Use `from_message/1` with an action envelope that has passed wire schema validation.
 
-Tests: `test/jido_ai/a2ui/`. To be offered upstream from a topic branch cut from upstream's `main`: `feat/a2ui-card-tools-upstream` holds it.
-
-*7 Dec 2026:* held back, not offered upstream yet. It goes upstream once it has run in production for a while, rebased on upstream's `main` as it is then.
+Tests: `test/jido_ai/a2ui/`. This integration has not been offered upstream.
 
 ## Moving to a later upstream point
 
